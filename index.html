@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ชีวิตกรุงเก่า</title>
+<meta name="claude:search" content="เกมจำลองชีวิตภาษาไทยในสมัยอยุธยา แนว BitLife กดผ่านไปทีละปี เลือกเหตุการณ์และกิจกรรม ภาพ 2D เล่นได้บนมือถือและคอม">
+<link href="https://fonts.googleapis.com/css2?family=Charmonman:wght@700&family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#efe0b8;--card:#fbf3dc;--ink:#2b1b12;--red:#8c2f1b;--gold:#c8922c;--green:#2f5d50;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1d1410;--card:#2c1f18;--ink:#f3e4bf;--red:#a9432b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1d1410;--card:#2c1f18;--ink:#f3e4bf;--red:#a9432b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Sarabun,sans-serif}
+main{max-width:900px;margin:auto;padding:12px;display:grid;gap:12px}
+@media(min-width:700px){main{grid-template-columns:1fr 1fr;align-items:start}}
+h1{font:700 2rem Charmonman,cursive;color:var(--red);margin:0}
+section{background:var(--card);border:3px double var(--gold);border-radius:6px;padding:12px}
+#scene{height:180px;position:relative;overflow:hidden;background:linear-gradient(#f2b866,#f7dfa0 65%,#2f5d50 65%);border-radius:4px}
+#scene span{position:absolute;line-height:1}
+button{font:700 1rem Sarabun,sans-serif;width:100%;margin-top:6px;padding:11px;border:0;border-radius:4px;background:var(--red);color:#fff6df;cursor:pointer}
+button.alt{background:var(--green)}button:disabled{opacity:.4}
+button:focus-visible{outline:3px solid var(--gold)}
+.bar{height:8px;background:#8884;margin-bottom:4px}.bar i{display:block;height:100%;background:var(--gold)}
+#log{max-height:260px;overflow:auto}#log p{margin:0 0 8px}
+</style></head><body>
+<main>
+<div style="display:grid;gap:12px">
+<section><h1>ชีวิตกรุงเก่า</h1><div id="who"></div><div id="scene"></div></section>
+<section id="stats"></section>
+<section><b>เซฟข้ามเครื่อง</b><div id="gbtn" style="margin:8px 0"></div><button id="out" hidden>ออกจากระบบ</button><div>รหัสของคุณ: <b id="code" style="user-select:all"></b></div>
+<input id="other" placeholder="ใส่รหัสจากอีกเครื่อง" maxlength="12" autocapitalize="characters" style="width:100%;padding:10px;font:inherit">
+<button id="use">โหลดเซฟด้วยรหัสนี้</button><div id="sync" role="status"></div></section>
+</div>
+<div style="display:grid;gap:12px">
+<section id="play"></section>
+<section id="log"></section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id),pick=a=>a[Math.random()*a.length|0];
+const KEY='krungkao1';let s;
+// [อายุต่ำสุด, สูงสุด, เพศ('' = ทุกเพศ), คำถาม, [[ตัวเลือก, ผล, {ค่าที่เปลี่ยน}]]]
+const EV=[
+[3,9,'','เพื่อนชวนไปเล่นน้ำในคลองหน้าบ้าน',[['กระโดดเลย','ว่ายน้ำแข็งขึ้นมาก',{h:5,j:8}],['นั่งดูบนท่า','ปลอดภัยดี แต่เหงาหน่อย',{j:-4}]]],
+[6,12,'','พ่อแม่อยากให้เรียนรู้วิชา',[['ฝึกอ่านเขียน','เริ่มอ่านสมุดข่อยได้',{w:12,j:-3}],['ช่วยงานที่บ้าน','ได้เบี้ยติดมือ',{m:20,h:3}]]],
+[13,20,'m','ถึงวัยที่ควรบวชเรียน',[['บวชเณร','ได้ธรรมะและวิชาความรู้',{w:12,b:20}],['ไปหัดมวย','ร่างกายกำยำขึ้น',{h:12,b:-3}]]],
+[13,20,'f','แม่จะถ่ายทอดวิชาให้',[['ทอผ้า','ฝีมือเป็นที่เลื่องลือ',{w:6,m:40}],['ปรุงยาสมุนไพร','รู้จักรักษาคนป่วย',{w:10,h:6,b:6}]]],
+[18,45,'m','ทางการเกณฑ์ไพร่เข้าเดือนออกเดือน',[['ไปรับราชการ','เหนื่อยแต่ได้ความดีความชอบ',{h:-8,m:60}],['จ่ายเงินแทนแรง','เสียเบี้ย แต่ได้อยู่กับบ้าน',{m:-50,j:6}]]],
+[17,35,'','มีคนส่งหมากพลูมาให้ พร้อมสายตาหวานๆ',[['รับไว้','ได้ออกเรือนกันในเวลาต่อมา',{j:18,m:-30,love:1}],['ปฏิเสธ','ขออยู่เป็นโสดไปก่อน',{w:3}]]],
+[16,60,'','เรือสำเภาต่างชาติมาเทียบท่า',[['เอาของไปขาย','ค้าขายได้กำไรงาม',{m:90,w:3}],['ลองชิมขนมแปลกตา','อร่อยจนลืมไม่ลง',{j:10,m:-10}]]],
+[10,70,'','โรคห่าระบาดในย่านบ้าน',[['อพยพไปหัวเมือง','รอดมาได้แต่เสียทรัพย์',{m:-40,j:-5}],['อยู่ช่วยเพื่อนบ้าน','ได้บุญมาก แต่ล้มป่วย',{h:-22,b:20}]]],
+[8,80,'','งานบุญที่วัดใกล้บ้าน',[['ทำบุญ','ใจอิ่มเอิบ',{b:12,j:5,m:-10}],['ดูโขนดูหนังใหญ่','สนุกจนดึก',{j:12}]]]
+];
+const AC=[['📜 เรียนที่วัด',{w:6,j:-2},6],['🥊 ออกกำลัง',{h:6},6],['🛶 พายเรือค้าขาย',{m:30,h:-3},12],['🙏 ตักบาตร',{b:7,j:3},4],['🎶 เที่ยวงานวัด',{j:9,m:-8},8]];
+let code,ver=0,dirty=false,q=Promise.resolve();
+const say=t=>$('sync').textContent=t,OFF='ยังเชื่อมต่อไม่ได้ เก็บไว้ในเครื่องก่อน';
+function keep(){try{localStorage.setItem(KEY,JSON.stringify({s,code,ver,dirty}))}catch(e){}}
+function newCode(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';return [...crypto.getRandomValues(new Uint8Array(12))].map(n=>A[n%A.length]).join('')}
+function run(f){q=q.then(f).catch(()=>say(OFF));return q}
+async function get(c){const r=await fetch('/api/save/'+c,{cache:'no-store'});if(r.status==404)return null;if(!r.ok)throw 0;return r.json()}
+function adopt(j){s=j.data;ver=j.ver;dirty=false;keep();draw()}
+async function send(){
+if(!dirty)return;const body=JSON.stringify({ver,data:s});dirty=false;
+try{const r=await fetch('/api/save/'+code,{method:'PUT',body});
+if(r.status==409){const j=await get(code);if(j){adopt(j);say('อีกเครื่องมีเซฟใหม่กว่า โหลดให้แล้ว')}return}
+if(!r.ok)throw 0;ver=(await r.json()).ver;keep();say('บันทึกออนไลน์แล้ว')}
+catch(e){dirty=true;keep();throw e}}
+async function sync(){const j=await get(code);if(j&&j.ver!==ver){adopt(j);say('โหลดเซฟล่าสุดแล้ว')}else{if(!j&&s){ver=0;dirty=true}await send()}}
+function save(){dirty=true;keep();run(send)}
+function log(t){s.log.unshift('อายุ '+s.age+' — '+t)}
+function apply(d){for(const k in d){if(k=='love')s.love=1;else if(k=='m')s.m=Math.max(0,s.m+d[k]);else s[k]=Math.max(0,Math.min(100,s[k]+d[k]))}}
+function born(g){
+const [cls,m]=pick([['ครอบครัวไพร่ชาวนา',20],['ครอบครัวพ่อค้าแม่ค้า',120],['ครอบครัวขุนนาง',300]]);
+s={g,name:pick(g=='m'?['มั่น','ทองคำ','จัน','สิน','แก้ว']:['บัว','จันทร์หอม','เอื้อย','พุดซ้อน','ลำดวน']),cls,age:0,h:80,j:70,w:10,b:30,m,love:0,ev:null,used:0,dead:0,log:[]};
+log('เกิดใน'+cls+' ณ กรุงศรีอยุธยา');save();draw()}
+function year(){
+s.age++;s.used=0;apply({h:s.age>50?-Math.ceil((s.age-45)/6):1});
+if(s.love&&s.age<45&&Math.random()<.12){log('มีลูกเพิ่มอีกคน 👶');apply({j:8,m:-15})}
+if(s.h<=0||s.age>95||Math.random()<(s.age>60?(s.age-60)/150:.003)){s.dead=1;log('สิ้นอายุขัย')}
+else{const list=EV.map((e,i)=>i).filter(i=>{const e=EV[i];return s.age>=e[0]&&s.age<=e[1]&&(!e[2]||e[2]==s.g)&&!(s.love&&e[4][0][2].love)});
+s.ev=list.length&&Math.random()<.75?pick(list):null;if(s.ev===null)log('ปีนี้ผ่านไปอย่างสงบ')}
+save();draw()}
+function btn(t,f,c,off){const b=document.createElement('button');b.textContent=t;b.className=c||'';b.disabled=!!off;b.onclick=f;$('play').append(b)}
+function draw(){
+const p=$('play');p.innerHTML='';
+if(!s){$('who').textContent='';$('stats').hidden=$('log').hidden=true;scene(0,'👶');p.textContent='เลือกเพศแล้วเริ่มชีวิตใหม่';btn('👦 เกิดเป็นชาย',()=>born('m'));btn('👧 เกิดเป็นหญิง',()=>born('f'),'alt');return}
+$('stats').hidden=$('log').hidden=false;
+const m=s.g=='m';
+scene(s.age,s.dead?'🪷':s.age<4?'👶':s.age<15?(m?'👦':'👧'):s.age<55?(m?'👨':'👩'):(m?'👴':'👵'));
+$('who').textContent=`${s.name} อายุ ${s.age} ปี · ${s.cls}${s.love?' · มีคู่ครอง':''}`;
+$('stats').innerHTML=[['สุขภาพ','h'],['ความสุข','j'],['ปัญญา','w'],['บุญ','b']].map(([n,k])=>`${n} ${+s[k]}<div class="bar"><i style="width:${+s[k]}%"></i></div>`).join('')+`<b>เบี้ย ${+s.m}</b>`;
+$('log').innerHTML=s.log.map(t=>`<p>${String(t).replace(/</g,'&lt;')}</p>`).join('');
+if(s.dead){const score=s.age+s.b+s.w+Math.min(100,s.m/10|0);p.textContent=`จบชีวิตตอนอายุ ${s.age} ปี คะแนนรวม ${score} ${s.b>=70?'ผู้คนจดจำในความดี':''}`;btn('เกิดใหม่',()=>{s=null;save();draw()})}
+else if(s.ev!==null){const e=EV[s.ev];p.textContent=e[3];e[4].forEach(([t,r,d],i)=>btn(t,()=>{log(r);apply(d);s.ev=null;save();draw()},i?'alt':''))}
+else{p.textContent=`ทำกิจกรรมได้อีก ${2-s.used} อย่างในปีนี้`;
+AC.forEach(([t,d,min])=>btn(t,()=>{s.used++;apply(d);log(t);save();draw()},'alt',s.used>=2||s.age<min));
+btn('ผ่านไปอีก 1 ปี ⏳',year)}}
+function scene(age,c){
+$('scene').innerHTML=[['☀️',80,12,32],['🌴',4,45,70],['🛖',62,40,84],['🛕',24,30,74],[c,44,88,64],['🛶',74,135,40]].map(([e,x,y,z])=>`<span style="left:${x}%;top:${y}px;font-size:${z}px">${e}</span>`).join('')}
+try{const o=JSON.parse(localStorage.getItem(KEY))||{};s=o.s||null;code=o.code;ver=o.ver||0;dirty=!!o.dirty}catch(e){}
+code=code||newCode();keep();$('code').textContent=code;draw();run(sync);
+$('use').onclick=()=>run(async()=>{const c=$('other').value.trim().toUpperCase();
+const j=/^[A-Z2-9]{12}$/.test(c)&&await get(c);if(!j){say('ไม่พบรหัสนี้');return}
+code=c;$('code').textContent=c;adopt(j);say('โหลดเซฟแล้ว')});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)run(sync)});
+addEventListener('online',()=>run(sync));
+let signed=false;try{signed=!!localStorage.getItem(KEY+'g')}catch(e){}
+$('out').hidden=!signed;
+function mark(v){signed=v;$('out').hidden=!v;try{v?localStorage.setItem(KEY+'g','1'):localStorage.removeItem(KEY+'g')}catch(e){}}
+function login({credential}){run(async()=>{await send();
+const r=await fetch('/api/google',{method:'POST',body:JSON.stringify({credential,code})});
+if(!r.ok){say('ล็อกอินไม่สำเร็จ ลองใหม่อีกครั้ง');return}
+const c=(await r.json()).code;
+if(c!==code){const j=await get(c);code=c;$('code').textContent=c;adopt(j||{data:null,ver:0})}else await sync();
+mark(true);say('ล็อกอินแล้ว เซฟอยู่กับบัญชี Google ของคุณ')})}
+$('out').onclick=()=>run(async()=>{await send();code=newCode();$('code').textContent=code;adopt({data:null,ver:0});mark(false);say('ออกจากระบบแล้ว')});
+fetch('/api/config').then(r=>r.json()).then(({clientId})=>{if(!clientId)return;
+const t=document.createElement('script');t.src='https://accounts.google.com/gsi/client';
+t.onload=()=>{google.accounts.id.initialize({client_id:clientId,callback:login});
+google.accounts.id.renderButton($('gbtn'),{theme:'outline',size:'large',text:'signin_with',locale:'th'})};
+document.head.append(t)}).catch(()=>{});
+</script></body></html>
